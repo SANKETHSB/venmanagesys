@@ -5,6 +5,10 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
+/**
+ * US 09: Purchase Order Response DTO
+ * Contains all PO details including PDF path
+ */
 @Data @Builder @NoArgsConstructor @AllArgsConstructor
 public class POResponse {
     private Long id;
@@ -23,4 +27,5 @@ public class POResponse {
     private PurchaseOrder.POStatus status;
     private String generatedByName;
     private LocalDateTime generatedAt;
+    private String pdfPath; // US 09: PDF path for generated document
 }

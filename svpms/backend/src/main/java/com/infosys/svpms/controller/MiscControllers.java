@@ -61,6 +61,41 @@ class NotificationController {
         return ResponseEntity.ok(ApiResponse.ok("All marked as read"));
     }
 
+    /**
+     * US 13 AC #10: Get notification preferences
+     */
+    @GetMapping("/preferences")
+    @PreAuthorize("isAuthenticated()")
+    @Operation(summary = "Get notification preferences (US 13 AC #10)", 
+               description = "Retrieve user's notification preference settings")
+    public ResponseEntity<ApiResponse<Map<Notification.NotificationType, Boolean>>> getPreferences(
+            @AuthenticationPrincipal UserDetails ud) {
+        var info = resolveActor(ud.getUsername());
+        // Cast notifService to NotificationServiceImpl to access preferences methods
+        if (notifService instanceof com.infosys.svpms.service.impl.NotificationServiceImpl impl) {
+            return ResponseEntity.ok(ApiResponse.ok("Notification preferences",
+                impl.getPreferences((Long) info[0], (String) info[1])));
+        }
+        return ResponseEntity.ok(ApiResponse.ok("Notification preferences", Map.of()));
+    }
+
+    /**
+     * US 13 AC #10: Update notification preferences
+     */
+    @PutMapping("/preferences")
+    @PreAuthorize("isAuthenticated()")
+    @Operation(summary = "Update notification preferences (US 13 AC #10)", 
+               description = "Enable or disable specific notification types")
+    public ResponseEntity<ApiResponse<Void>> updatePreferences(
+            @RequestBody Map<Notification.NotificationType, Boolean> preferences,
+            @AuthenticationPrincipal UserDetails ud) {
+        var info = resolveActor(ud.getUsername());
+        if (notifService instanceof com.infosys.svpms.service.impl.NotificationServiceImpl impl) {
+            impl.updatePreferences((Long) info[0], (String) info[1], preferences);
+        }
+        return ResponseEntity.ok(ApiResponse.ok("Notification preferences updated"));
+    }
+
     private Object[] resolveActor(String email) {
         var u = userRepo.findByEmail(email);
         if (u.isPresent()) return new Object[]{u.get().getId(), "USER"};

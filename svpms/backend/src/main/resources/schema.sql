@@ -237,3 +237,45 @@ CREATE TABLE IF NOT EXISTS notifications (
     INDEX idx_recipient (recipient_id, recipient_type),
     INDEX idx_unread (recipient_id, is_read)
 );
+
+-- ============================================================================
+-- US 12 AC #10: Search Optimization Indexes
+-- ============================================================================
+-- These indexes improve search and filter performance for advanced filtering
+
+-- Vendor search indexes (US 12 AC #1: Search vendors by name, GST, registration ID)
+CREATE INDEX idx_vendor_company_name ON vendors(company_name);
+CREATE INDEX idx_vendor_gst_number ON vendors(gst_number);
+CREATE INDEX idx_vendor_registration_id ON vendors(registration_id);
+CREATE INDEX idx_vendor_status ON vendors(status);
+CREATE INDEX idx_vendor_compliant ON vendors(is_compliant);
+
+-- RFQ search indexes (US 12 AC #2: Filter RFQs by status)
+CREATE INDEX idx_rfq_number ON rfqs(rfq_number);
+CREATE INDEX idx_rfq_title ON rfqs(title);
+CREATE INDEX idx_rfq_status ON rfqs(status);
+CREATE INDEX idx_rfq_deadline ON rfqs(deadline);
+CREATE INDEX idx_rfq_created_by ON rfqs(created_by);
+CREATE INDEX idx_rfq_created_at ON rfqs(created_at);
+
+-- Purchase Order search indexes (US 12 AC #3: Filter POs by vendor, date range, status)
+CREATE INDEX idx_po_number ON purchase_orders(po_number);
+CREATE INDEX idx_po_vendor_id ON purchase_orders(vendor_id);
+CREATE INDEX idx_po_status ON purchase_orders(status);
+CREATE INDEX idx_po_generated_at ON purchase_orders(generated_at);
+CREATE INDEX idx_po_rfq_id ON purchase_orders(rfq_id);
+
+-- Quotation search indexes
+CREATE INDEX idx_quotation_rfq_id ON quotations(rfq_id);
+CREATE INDEX idx_quotation_vendor_id ON quotations(vendor_id);
+CREATE INDEX idx_quotation_status ON quotations(status);
+CREATE INDEX idx_quotation_amount ON quotations(total_amount);
+
+-- Full-text search indexes for advanced text search (optional, for very large datasets)
+-- CREATE FULLTEXT INDEX idx_vendor_search ON vendors(company_name, gst_number, registration_id);
+-- CREATE FULLTEXT INDEX idx_rfq_search ON rfqs(title, description, rfq_number);
+-- CREATE FULLTEXT INDEX idx_po_search ON purchase_orders(po_number);
+
+-- ============================================================================
+-- End of US 12 Optimization Indexes
+-- ============================================================================

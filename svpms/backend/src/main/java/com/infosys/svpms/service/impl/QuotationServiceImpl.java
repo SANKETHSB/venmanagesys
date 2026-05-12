@@ -45,12 +45,38 @@ public class QuotationServiceImpl implements QuotationService {
             throw new BusinessException("Cannot submit quotation. RFQ has already been awarded.");
         }
         
+        // US 11 AC #3: Late quotation submissions must return HTTP 400 with appropriate message
+        // US 11 AC #7: Closed RFQs must not accept new submissions
+        if (rfq.getStatus() == RFQ.RFQStatus.CLOSED) {
+            throw new BusinessException(
+                String.format(
+                    "Cannot submit quotation. RFQ '%s' is CLOSED. " +
+                    "The submission deadline (%s) has passed and the RFQ was automatically closed. " +
+                    "Late submissions are not accepted to ensure fairness and compliance. " +
+                    "If you believe this closure was premature, please contact the procurement team.",
+                    rfq.getTitle(),
+                    rfq.getDeadline()
+                )
+            );
+        }
+        
         if (rfq.getStatus() != RFQ.RFQStatus.OPEN)
             throw new BusinessException("RFQ is not open for quotation submission.");
         
         // US 06: Submission only before deadline + Late submissions automatically rejected
-        if (rfq.getDeadline().isBefore(LocalDateTime.now())) {
-            throw new BusinessException("Submission deadline has passed. Late submissions are not accepted.");
+        // US 11 AC #3: Server-side deadline validation with clear error message
+        LocalDateTime serverTime = LocalDateTime.now();
+        if (rfq.getDeadline().isBefore(serverTime)) {
+            throw new BusinessException(
+                String.format(
+                    "Submission deadline has passed. Late submissions are not accepted. " +
+                    "RFQ: %s, Deadline: %s, Current Server Time: %s. " +
+                    "The RFQ will be automatically closed shortly.",
+                    rfq.getRfqNumber(),
+                    rfq.getDeadline(),
+                    serverTime
+                )
+            );
         }
         
         if (!inviteRepo.existsByRfqIdAndVendorId(rfq.getId(), vendor.getId()))
@@ -114,9 +140,31 @@ public class QuotationServiceImpl implements QuotationService {
             throw new BusinessException("Cannot resubmit quotation. RFQ has already been awarded.");
         }
         
+        // US 11 AC #3: Closed RFQs must not accept resubmissions
+        if (q.getRfq().getStatus() == RFQ.RFQStatus.CLOSED) {
+            throw new BusinessException(
+                String.format(
+                    "Cannot resubmit quotation. RFQ '%s' is CLOSED. " +
+                    "The submission deadline has passed. " +
+                    "Your original quotation will be considered for evaluation.",
+                    q.getRfq().getTitle()
+                )
+            );
+        }
+        
         // US 06: Overwriting previous submission allowed before deadline
-        if (q.getRfq().getDeadline().isBefore(LocalDateTime.now())) {
-            throw new BusinessException("Deadline has passed. Cannot resubmit.");
+        // US 11 AC #3: Server-side deadline validation
+        LocalDateTime serverTime = LocalDateTime.now();
+        if (q.getRfq().getDeadline().isBefore(serverTime)) {
+            throw new BusinessException(
+                String.format(
+                    "Deadline has passed. Cannot resubmit. " +
+                    "Deadline: %s, Current Server Time: %s. " +
+                    "Your original quotation will be evaluated.",
+                    q.getRfq().getDeadline(),
+                    serverTime
+                )
+            );
         }
         
         q.setTotalAmount(req.getTotalAmount());

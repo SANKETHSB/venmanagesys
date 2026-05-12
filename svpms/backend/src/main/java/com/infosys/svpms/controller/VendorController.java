@@ -33,15 +33,45 @@ public class VendorController {
             .body(ApiResponse.ok("Registration submitted. Awaiting admin approval.", vendorService.register(req)));
     }
 
+    /**
+     * US 12 AC #1: Search vendors by name, GST, registration ID
+     * US 12 AC #4: Multi-criteria filtering
+     * US 12 AC #5: Pagination support
+     * US 12 AC #6: Sorting support (via sort parameter)
+     * US 12 AC #11: Filters resettable (by omitting parameters)
+     * 
+     * Query Parameters:
+     * - search: Search term for company name, GST, or registration ID
+     * - status: PENDING_APPROVAL, APPROVED, REJECTED, SUSPENDED
+     * - compliant: true/false (compliance document status)
+     * - page: Page number (default: 0)
+     * - size: Page size (default: 10)
+     * - sort: Sort field and direction (e.g., "companyName,asc" or "registeredAt,desc")
+     */
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN','PROCUREMENT_MANAGER','COMPLIANCE_OFFICER')")
+    @Operation(summary = "Search and filter vendors (US 12)", 
+               description = "Advanced search with multi-criteria filtering. " +
+                           "Search by company name, GST, or registration ID. " +
+                           "Filter by status and compliance. " +
+                           "Supports pagination and sorting.")
     public ResponseEntity<ApiResponse<Page<VendorResponse>>> getAll(
             @RequestParam(required=false) String search,
             @RequestParam(required=false) Vendor.VendorStatus status,
+            @RequestParam(required=false) Boolean compliant,
             @RequestParam(defaultValue="0") int page,
-            @RequestParam(defaultValue="10") int size) {
+            @RequestParam(defaultValue="10") int size,
+            @RequestParam(defaultValue="registeredAt,desc") String sort) {
+        
+        // US 12 AC #6: Parse sort parameter (field,direction)
+        String[] sortParams = sort.split(",");
+        String sortField = sortParams[0];
+        Sort.Direction sortDirection = sortParams.length > 1 && sortParams[1].equalsIgnoreCase("asc") 
+            ? Sort.Direction.ASC : Sort.Direction.DESC;
+        
         return ResponseEntity.ok(ApiResponse.ok("Vendors fetched",
-            vendorService.getAll(search, status, PageRequest.of(page, size, Sort.by("registeredAt").descending()))));
+            vendorService.getAll(search, status, compliant, 
+                PageRequest.of(page, size, Sort.by(sortDirection, sortField)))));
     }
 
     @GetMapping("/approved")

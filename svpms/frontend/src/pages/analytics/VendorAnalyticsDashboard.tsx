@@ -199,11 +199,14 @@ const VendorAnalyticsDashboard: React.FC = () => {
                 style={{ color: "var(--text-muted)", fontSize: "0.75rem" }}
               >
                 Current:{" "}
-                {new Date(dateRange.startDate).toLocaleDateString("en-US", {
-                  year: "numeric",
-                  month: "short",
-                  day: "numeric",
-                })}
+                {dateRange.startDate &&
+                !isNaN(new Date(dateRange.startDate).getTime())
+                  ? new Date(dateRange.startDate).toLocaleDateString("en-US", {
+                      year: "numeric",
+                      month: "short",
+                      day: "numeric",
+                    })
+                  : "Not selected"}
               </small>
             </div>
             <div style={{ flex: 1, minWidth: 200 }}>
@@ -232,11 +235,14 @@ const VendorAnalyticsDashboard: React.FC = () => {
                 style={{ color: "var(--text-muted)", fontSize: "0.75rem" }}
               >
                 Current:{" "}
-                {new Date(dateRange.endDate).toLocaleDateString("en-US", {
-                  year: "numeric",
-                  month: "short",
-                  day: "numeric",
-                })}
+                {dateRange.endDate &&
+                !isNaN(new Date(dateRange.endDate).getTime())
+                  ? new Date(dateRange.endDate).toLocaleDateString("en-US", {
+                      year: "numeric",
+                      month: "short",
+                      day: "numeric",
+                    })
+                  : "Not selected"}
               </small>
             </div>
             <button className="btn btn-primary" onClick={loadAnalytics}>

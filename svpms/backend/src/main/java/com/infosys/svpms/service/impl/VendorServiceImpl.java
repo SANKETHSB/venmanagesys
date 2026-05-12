@@ -9,6 +9,7 @@ import com.infosys.svpms.exception.*;
 import com.infosys.svpms.repository.*;
 import com.infosys.svpms.service.*;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.*;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -17,7 +18,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.stream.Collectors;
 
-@Service @RequiredArgsConstructor
+@Service @RequiredArgsConstructor @Slf4j
 public class VendorServiceImpl implements VendorService {
 
     private final VendorRepository repo;
@@ -25,6 +26,7 @@ public class VendorServiceImpl implements VendorService {
     private final PasswordEncoder encoder;
     private final AuditService audit;
     private final NotificationService notif;
+    private final EmailService emailService;
     private final VendorApprovalHistoryRepository historyRepo;
 
     @Override @Transactional
@@ -122,9 +124,14 @@ public class VendorServiceImpl implements VendorService {
             "Congratulations! Your vendor registration has been approved. You can now participate in RFQs.",
             Notification.NotificationType.VENDOR_APPROVED, id, "Vendor");
         
+        // US 13 AC #1: Email notification on vendor approval
+        emailService.sendVendorApprovalEmail(saved.getEmail(), saved.getCompanyName(), saved.getId());
+        
         // Audit log
         audit.log(actor.getId(),"USER",actor.getName(),"VENDOR_APPROVED","Vendor",id,
             "Vendor approved by "+actor.getName()+" (Approval time: "+approvalTimeMinutes+" minutes)");
+        
+        log.info("[US 13 AC #1] Vendor approval email triggered for: {}", saved.getEmail());
         
         return toResponse(saved);
     }
@@ -173,8 +180,13 @@ public class VendorServiceImpl implements VendorService {
             "Your registration was rejected. Reason: " + reason,
             Notification.NotificationType.VENDOR_REJECTED, id, "Vendor");
         
+        // US 13: Email notification on vendor rejection
+        emailService.sendVendorRejectionEmail(saved.getEmail(), saved.getCompanyName(), reason);
+        
         // Audit log
         audit.log(actor.getId(),"USER",actor.getName(),"VENDOR_REJECTED","Vendor",id,"Rejected: "+reason);
+        
+        log.info("[US 13] Vendor rejection email triggered for: {}", saved.getEmail());
         
         return toResponse(saved);
     }
@@ -229,9 +241,40 @@ public class VendorServiceImpl implements VendorService {
     @Override
     public VendorResponse getById(Long id) { return toResponse(getVendorOrThrow(id)); }
 
+    /**
+     * US 12 AC #1: Search vendors by name, GST, registration ID
+     * US 12 AC #4: Multi-criteria filtering supported
+     * US 12 AC #5: Results support pagination
+     * US 12 AC #6: Sorting (ascending/descending) via Pageable
+     * US 12 AC #7: Case-insensitive search (handled in repository)
+     * US 12 AC #12: Performance optimized with indexed DB fields
+     * 
+     * Filters:
+     * - Search: company name, GST number, registration ID (partial match)
+     * - Status: PENDING_APPROVAL, APPROVED, REJECTED, SUSPENDED
+     * - Compliant: true/false/null (compliance document status)
+     * 
+     * @param search Search term (can be null or empty)
+     * @param status Vendor status filter (can be null)
+     * @param compliant Compliance status filter (can be null)
+     * @param pageable Pagination and sorting (page, size, sort)
+     * @return Page of vendor responses
+     */
     @Override
-    public Page<VendorResponse> getAll(String search, Vendor.VendorStatus status, Pageable pageable) {
-        return repo.searchVendors(search, status, pageable).map(this::toResponse);
+    public Page<VendorResponse> getAll(String search, Vendor.VendorStatus status, Boolean compliant, Pageable pageable) {
+        log.debug("[US 12] Searching vendors - search: {}, status: {}, compliant: {}, page: {}, size: {}", 
+            search, status, compliant, pageable.getPageNumber(), pageable.getPageSize());
+        
+        // US 12 AC #7: Trim search to handle empty strings
+        String trimmedSearch = (search != null && !search.trim().isEmpty()) ? search.trim() : null;
+        
+        Page<VendorResponse> results = repo.searchVendors(trimmedSearch, status, compliant, pageable)
+            .map(this::toResponse);
+        
+        log.debug("[US 12] Found {} vendors (total: {}, pages: {})", 
+            results.getNumberOfElements(), results.getTotalElements(), results.getTotalPages());
+        
+        return results;
     }
 
     @Override
